@@ -20,7 +20,7 @@ public sealed class OrganizationPolicyTests
     }
 
     [Theory]
-    [InlineData("OrganizationAdmin")]
+    [InlineData("OrganizationAdmin")
     [InlineData("ServiceOfficer")]
     [InlineData("Member")]
     public void Only_supported_membership_roles_are_accepted(string role)
@@ -37,5 +37,14 @@ public sealed class OrganizationPolicyTests
     public void Unsupported_roles_are_rejected(string role)
     {
         Assert.False(OrganizationPolicy.TryNormalizeMemberRole(role, out _));
+    }
+
+    [Fact]
+    public void Only_organization_admin_can_manage_members()
+    {
+        Assert.True(OrganizationPolicy.CanManageMembers("OrganizationAdmin"));
+        Assert.False(OrganizationPolicy.CanManageMembers("ServiceOfficer"));
+        Assert.False(OrganizationPolicy.CanManageMembers("Member"));
+        Assert.False(OrganizationPolicy.CanManageMembers(null));
     }
 }

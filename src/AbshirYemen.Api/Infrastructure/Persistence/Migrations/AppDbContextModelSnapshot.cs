@@ -216,6 +216,9 @@ namespace AbshirYemen.Api.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ApplicationId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AppointmentSlotId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("LocationName")
                         .IsRequired()
                         .HasColumnType("text");
@@ -233,6 +236,8 @@ namespace AbshirYemen.Api.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ApplicationId");
+
+                    b.HasIndex("AppointmentSlotId");
 
                     b.HasIndex("UserId", "StartsAt");
 
@@ -823,6 +828,11 @@ namespace AbshirYemen.Api.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ApplicationId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AbshirYemen.Api.Modules.Operations.AppointmentSlot", null)
+                        .WithMany()
+                        .HasForeignKey("AppointmentSlotId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("AbshirYemen.Api.Modules.Identity.AppUser", null)
                         .WithMany()

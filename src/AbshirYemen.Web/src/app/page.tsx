@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { getServices, type ServiceSummary } from "@/lib/api";
 
 const deliveryLabels = {
@@ -19,18 +22,20 @@ export default async function HomePage() {
   return (
     <main>
       <header className="topbar">
-        <Link className="brand" href="/">أبشر <span>اليمن</span></Link>
+        <Link className="brand" href="/" aria-label="أبشر اليمن - الرئيسية">أبشر <span>اليمن</span></Link>
         <nav aria-label="التنقل الرئيسي">
           <Link href="/services">دليل الخدمات</Link>
           <Link href="/login">تسجيل الدخول</Link>
         </nav>
       </header>
-      <section className="hero">
+
+      <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
           <p className="eyebrow">منصة خدمات رقمية مستقلة</p>
-          <h1>خدماتك أقرب،<br />وخطواتك أوضح.</h1>
+          <h1 id="hero-title">خدماتك أقرب،<br />وخطواتك أوضح.</h1>
           <p className="lead">اكتشف الخدمات المتاحة، تابع طلباتك، وتعرّف على متطلبات كل خدمة من مكان واحد.</p>
           <Link className="primary-link" href="/services">استكشف الخدمات <span aria-hidden="true">←</span></Link>
+          <p className="hero-trust"><span aria-hidden="true">✓</span> معلومات واضحة عن مقدم كل خدمة قبل التقديم</p>
         </div>
         <div className="hero-panel" aria-label="مزايا المنصة">
           <div className="panel-mark">أ</div>
@@ -38,22 +43,31 @@ export default async function HomePage() {
           <h2>خدمات واضحة<br />بمسارات موثوقة</h2>
           <div className="panel-rule" />
           <p>منصة خاصة تربط المستخدم بالخدمات الرقمية ومقدميها.</p>
+          <span className="panel-index" aria-hidden="true">01 / 03</span>
         </div>
       </section>
-      <section className="section" id="services">
+
+      <section className="section" id="services" aria-labelledby="services-title">
         <div className="section-heading">
-          <div><p className="eyebrow">ابدأ من هنا</p><h2>الخدمات المتاحة</h2></div>
-          <Link href="/services" className="text-link">عرض الدليل كاملاً</Link>
+          <div><p className="eyebrow">ابدأ من هنا</p><h2 id="services-title">الخدمات المتاحة</h2><p className="section-subtitle">اختر الخدمة واطّلع على متطلباتها وطريقة تقديمها.</p></div>
+          <Link href="/services" className="text-link">عرض الدليل كاملاً <span aria-hidden="true">←</span></Link>
         </div>
-        {unavailable ? <p className="notice">دليل الخدمات غير متاح حالياً. تحقق من تشغيل واجهة API ثم أعد المحاولة.</p> : services.length === 0 ? <p className="notice">سيتم عرض الخدمات هنا عند إضافتها إلى الدليل.</p> : (
+        {unavailable ? (
+          <EmptyState title="تعذر تحميل دليل الخدمات" description="الخدمة غير متاحة مؤقتاً. حاول مرة أخرى بعد قليل." />
+        ) : services.length === 0 ? (
+          <EmptyState title="سيتم نشر الخدمات قريباً" description="نعمل على تجهيز دليل الخدمات ومعلومات مقدميها." />
+        ) : (
           <div className="service-grid">
             {services.slice(0, 6).map((service) => (
-              <article className="service-card" key={service.id}>
-                <span className="service-type">{deliveryLabels[service.deliveryType]}</span>
+              <Card className="service-card" key={service.id}>
+                <Badge variant={service.deliveryType === "Platform" ? "success" : "muted"}>{deliveryLabels[service.deliveryType]}</Badge>
                 <h3>{service.nameAr}</h3>
                 <p>{service.descriptionAr}</p>
-                <small>مقدم الخدمة: {service.providerName}</small>
-              </article>
+                <div className="service-card__footer">
+                  <small>مقدم الخدمة: {service.providerName}</small>
+                  <Link href={`/services/${service.slug}`} aria-label={`تفاصيل خدمة ${service.nameAr}`}>التفاصيل <span aria-hidden="true">←</span></Link>
+                </div>
+              </Card>
             ))}
           </div>
         )}

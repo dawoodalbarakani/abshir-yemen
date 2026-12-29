@@ -1,0 +1,29 @@
+## .NET
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+*.cache
+TestResults/
+coverage/
+
+## Node / Next.js
+node_modules/
+.next/
+out/
+.npm/
+
+## Environment and secrets
+.env
+.env.*
+!.env.example
+
+## IDE
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+## OS
+.DS_Store
+Thumbs.db

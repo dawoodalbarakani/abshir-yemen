@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AbshirYemen.Api", "src\AbshirYemen.Api\AbshirYemen.Api.csproj", "{8A0B27D0-19A1-4E61-8E6A-3B90C671A001}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AbshirYemen.Api.Tests", "tests\AbshirYemen.Api.Tests\AbshirYemen.Api.Tests.csproj", "{8A0B27D0-19A1-4E61-8E6A-3B90C671A002}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{8A0B27D0-19A1-4E61-8E6A-3B90C671A001}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8A0B27D0-19A1-4E61-8E6A-3B90C671A001}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8A0B27D0-19A1-4E61-8E6A-3B90C671A001}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8A0B27D0-19A1-4E61-8E6A-3B90C671A001}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8A0B27D0-19A1-4E61-8E6A-3B90C671A002}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8A0B27D0-19A1-4E61-8E6A-3B90C671A002}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8A0B27D0-19A1-4E61-8E6A-3B90C671A002}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8A0B27D0-19A1-4E61-8E6A-3B90C671A002}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

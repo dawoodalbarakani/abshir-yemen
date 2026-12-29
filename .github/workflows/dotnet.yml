@@ -85,6 +85,8 @@ jobs:
             --startup-project src/AbshirYemen.Api \
             --configuration Release
       - name: Test
+        env:
+          ConnectionStrings__DefaultConnection: Host=localhost;Port=5432;Database=abshir_yemen_ci;Username=postgres;Password=postgres
         run: dotnet test AbshirYemen.sln --configuration Release --no-build --logger "trx;LogFileName=test-results.trx"
       - name: Upload generated migration review artifact
         uses: actions/upload-artifact@v4

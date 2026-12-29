@@ -1,16 +1,43 @@
 # Database Migrations and Initial Administrator
 
-## Generate the initial EF Core migration
+## Generate and review the initial EF Core migration
 
-The repository intentionally does not run schema changes automatically at application startup. After installing the .NET 10 SDK and configuring `ConnectionStrings__DefaultConnection`, run:
+The repository intentionally does not run schema changes automatically at application startup. The API project includes an EF Core design-time factory, so `dotnet ef` can build the model without opening a PostgreSQL connection. Set `ConnectionStrings__DefaultConnection` to the target database only when applying the migration.
+
+Install the .NET 10 SDK and EF Core CLI:
 
 ```bash
-dotnet tool install --global dotnet-ef --version 10.0.0
-dotnet ef migrations add InitialCreate --project src/AbshirYemen.Api --startup-project src/AbshirYemen.Api --output-dir Infrastructure/Persistence/Migrations
-dotnet ef database update --project src/AbshirYemen.Api --startup-project src/AbshirYemen.Api
+dotnet tool install --global dotnet-ef --version 10.0.16
 ```
 
-Review the generated migration before applying it to any shared environment. Commit the migration files. Production deployment should apply reviewed migrations as a release step, not from every API replica at startup.
+Generate the migration and an idempotent SQL deployment script:
+
+```bash
+dotnet ef migrations add InitialCreate \
+  --project src/AbshirYemen.Api \
+  --startup-project src/AbshirYemen.Api \
+  --output-dir Infrastructure/Persistence/Migrations \
+  --configuration Release
+
+dotnet ef migrations script --idempotent \
+  --project src/AbshirYemen.Api \
+  --startup-project src/AbshirYemen.Api \
+  --configuration Release \
+  --output artifacts/initial-create.sql
+```
+
+Review all generated migration operations and the SQL script before applying them to any shared environment. The CI workflow also generates a review artifact containing the migration source and idempotent SQL script; it is not applied automatically. Commit reviewed migration files to source control.
+
+Apply the reviewed migration only when a valid database connection string is configured:
+
+```bash
+dotnet ef database update \
+  --project src/AbshirYemen.Api \
+  --startup-project src/AbshirYemen.Api \
+  --configuration Release
+```
+
+Production deployment should apply reviewed migrations as a controlled release step, not from every API replica at startup.
 
 ## Create platform roles
 

@@ -22,7 +22,7 @@ public sealed class DatabaseInvariantTests
     {
         using var db = CreateContext();
 
-        var user = Assert.IsAssignableFrom<IEntityType>(db.Model.FindEntityType(typeof(AppUser)));
+        var user = db.Model.FindEntityType(typeof(AppUser))!;
         var emailIndex = Assert.Single(user.GetIndexes(),
             index => index.Properties.Select(property => property.Name)
                 .SequenceEqual([nameof(AppUser.NormalizedEmail)]));
@@ -35,7 +35,7 @@ public sealed class DatabaseInvariantTests
     {
         using var db = CreateContext();
 
-        var slot = Assert.IsAssignableFrom<IEntityType>(db.Model.FindEntityType(typeof(AppointmentSlot)));
+        var slot = db.Model.FindEntityType(typeof(AppointmentSlot))!;
         var slotIndex = Assert.Single(slot.GetIndexes(),
             index => index.Properties.Select(property => property.Name)
                 .SequenceEqual([nameof(AppointmentSlot.LocationName), nameof(AppointmentSlot.StartsAt)]));

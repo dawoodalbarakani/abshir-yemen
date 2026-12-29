@@ -21,18 +21,6 @@ public sealed class Notification
     public DateTimeOffset? ReadAt { get; set; }
 }
 
-public sealed class PaymentRecord
-{
-    public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid UserId { get; set; }
-    public Guid? ApplicationId { get; set; }
-    public decimal Amount { get; set; }
-    public string Currency { get; set; } = "YER";
-    public string Status { get; set; } = "Pending";
-    public string Provider { get; set; } = "Sandbox";
-    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
-}
-
 public interface IPaymentGateway
 {
     Task<PaymentInitiationResult> InitiateAsync(Guid paymentId, decimal amount, string currency, CancellationToken cancellationToken);

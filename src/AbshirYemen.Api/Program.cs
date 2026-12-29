@@ -1,5 +1,5 @@
-using System.Security.Claims;
 using AbshirYemen.Api.Infrastructure.Persistence;
+using AbshirYemen.Api.Modules.Administration;
 using AbshirYemen.Api.Modules.Applications;
 using AbshirYemen.Api.Modules.Identity;
 using AbshirYemen.Api.Modules.Operations;
@@ -74,9 +74,9 @@ services.MapGet("/{slug}", async (string slug, AppDbContext db, CancellationToke
 });
 
 var applications = app.MapGroup("/api/v1/applications").WithTags("Applications").RequireAuthorization();
-applications.MapPost("/", async (CreateApplicationRequest request, ClaimsPrincipal principal, AppDbContext db, CancellationToken ct) =>
+applications.MapPost("/", async (CreateApplicationRequest request, System.Security.Claims.ClaimsPrincipal principal, AppDbContext db, CancellationToken ct) =>
 {
-    var userIdValue = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+    var userIdValue = principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
     if (!Guid.TryParse(userIdValue, out var userId)) return Results.Unauthorized();
     if (request.ServiceId == Guid.Empty || string.IsNullOrWhiteSpace(request.PayloadJson))
         return Results.ValidationProblem(new Dictionary<string, string[]> { ["request"] = ["A service and application payload are required."] });
@@ -92,9 +92,9 @@ applications.MapPost("/", async (CreateApplicationRequest request, ClaimsPrincip
     await db.SaveChangesAsync(ct);
     return Results.Created($"/api/v1/applications/{application.Id}", new { application.Id, application.ServiceId, application.Status, application.CreatedAt });
 });
-applications.MapGet("/", async (ClaimsPrincipal principal, AppDbContext db, CancellationToken ct) =>
+applications.MapGet("/", async (System.Security.Claims.ClaimsPrincipal principal, AppDbContext db, CancellationToken ct) =>
 {
-    var userIdValue = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+    var userIdValue = principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
     if (!Guid.TryParse(userIdValue, out var userId)) return Results.Unauthorized();
     var items = await db.Applications.AsNoTracking().Where(x => x.UserId == userId)
         .OrderByDescending(x => x.CreatedAt)
@@ -102,15 +102,18 @@ applications.MapGet("/", async (ClaimsPrincipal principal, AppDbContext db, Canc
         .ToListAsync(ct);
     return Results.Ok(items);
 });
-applications.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, AppDbContext db, CancellationToken ct) =>
+applications.MapGet("/{id:guid}", async (Guid id, System.Security.Claims.ClaimsPrincipal principal, AppDbContext db, CancellationToken ct) =>
 {
-    var userIdValue = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+    var userIdValue = principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
     if (!Guid.TryParse(userIdValue, out var userId)) return Results.Unauthorized();
     var item = await db.Applications.AsNoTracking().Where(x => x.Id == id && x.UserId == userId)
         .Select(x => new { x.Id, x.ServiceId, x.Status, x.PayloadJson, x.CreatedAt, x.UpdatedAt })
         .SingleOrDefaultAsync(ct);
     return item is null ? Results.NotFound() : Results.Ok(item);
 });
+
+app.MapOperationalEndpoints();
+app.MapAdminEndpoints();
 
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.Run();

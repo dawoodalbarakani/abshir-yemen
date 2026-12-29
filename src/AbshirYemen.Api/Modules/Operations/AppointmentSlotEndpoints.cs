@@ -52,6 +52,9 @@ public static class AppointmentSlotEndpoints
             if (!TryGetUserId(principal, out var actorId)) return Results.Unauthorized();
             var slot = await db.AppointmentSlots.SingleOrDefaultAsync(x => x.Id == slotId, ct);
             if (slot is null) return Results.NotFound();
+            if (slot.ReservedCount > 0 &&
+                (slot.LocationName != request.LocationName.Trim() || slot.StartsAt != request.StartsAt))
+                return Results.Conflict(new { message = "A slot with existing reservations cannot change its location or start time." });
             var error = AppointmentSlotPolicy.Validate(request.LocationName, request.StartsAt, request.EndsAt, request.Capacity, slot.ReservedCount);
             if (error is not null) return Validation(error);
             slot.LocationName = request.LocationName.Trim();

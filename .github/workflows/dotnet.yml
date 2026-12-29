@@ -14,6 +14,20 @@ jobs:
   api:
     name: .NET API
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: abshir_yemen_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d abshir_yemen_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -50,6 +64,14 @@ jobs:
             --configuration Release
       - name: Build
         run: dotnet build AbshirYemen.sln --configuration Release --no-restore
+      - name: Apply migration to PostgreSQL
+        env:
+          ConnectionStrings__DefaultConnection: Host=localhost;Port=5432;Database=abshir_yemen_ci;Username=postgres;Password=postgres
+        run: |
+          dotnet ef database update \
+            --project src/AbshirYemen.Api \
+            --startup-project src/AbshirYemen.Api \
+            --configuration Release
       - name: Test
         run: dotnet test AbshirYemen.sln --configuration Release --no-build --logger "trx;LogFileName=test-results.trx"
       - name: Upload generated migration review artifact
@@ -121,5 +143,13 @@ jobs:
             echo "Initial migration already exists; nothing to commit."
           else
             git commit -m "chore(database): add generated initial EF Core migration"
-            git push origin HEAD:feature/core-modules
+            if ! git push origin HEAD:feature/core-modules; then
+              git fetch origin feature/core-modules
+              if git ls-tree -r --name-only origin/feature/core-modules | grep -q '/Migrations/.*_InitialCreate.cs'; then
+                echo "Another workflow run already committed the initial migration."
+              else
+                echo "Push was rejected and the initial migration is still absent."
+                exit 1
+              fi
+            fi
           fi

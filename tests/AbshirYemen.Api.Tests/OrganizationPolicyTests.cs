@@ -20,7 +20,7 @@ public sealed class OrganizationPolicyTests
     }
 
     [Theory]
-    [InlineData("OrganizationAdmin")
+    [InlineData("OrganizationAdmin")]
     [InlineData("ServiceOfficer")]
     [InlineData("Member")]
     public void Only_supported_membership_roles_are_accepted(string role)

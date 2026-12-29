@@ -26,7 +26,7 @@ dotnet ef migrations script --idempotent \
   --output artifacts/initial-create.sql
 ```
 
-Review all generated migration operations and the SQL script before applying them to any shared environment. The CI workflow also generates a review artifact containing the migration source and idempotent SQL script; it is not applied automatically. Commit reviewed migration files to source control.
+Review all generated migration operations and the SQL script before applying them to any shared environment. The pull-request CI workflow generates a review artifact containing the migration source and idempotent SQL script; it does not apply the migration. On direct pushes to the protected implementation branch `feature/core-modules`, a separate CI job commits the generated initial migration files to that branch if they do not already exist. Production database changes are never applied by CI.
 
 Apply the reviewed migration only when a valid database connection string is configured:
 

@@ -33,6 +33,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     {
         base.OnModelCreating(builder);
 
+        builder.Entity<AppUser>().HasIndex(x => x.NormalizedEmail).IsUnique();
+
         builder.Entity<ServiceCategory>().HasIndex(x => x.Slug).IsUnique();
         builder.Entity<ServiceCategory>().Property(x => x.NameAr).HasMaxLength(200).IsRequired();
 
@@ -59,6 +61,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.Entity<ServiceApplication>().Property(x => x.Status).HasConversion<string>();
+        builder.Entity<ServiceApplication>().Property(x => x.PayloadJson).HasColumnType("jsonb");
         builder.Entity<ServiceApplication>().HasIndex(x => new { x.UserId, x.CreatedAt });
         builder.Entity<ServiceApplication>()
             .HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId)
@@ -91,7 +94,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<Appointment>()
             .HasOne<ServiceApplication>().WithMany().HasForeignKey(x => x.ApplicationId)
             .OnDelete(DeleteBehavior.SetNull);
-        builder.Entity<AppointmentSlot>().HasIndex(x => new { x.LocationName, x.StartsAt });
+        builder.Entity<AppointmentSlot>()
+            .HasIndex(x => new { x.LocationName, x.StartsAt }).IsUnique();
+        builder.Entity<AppointmentSlot>().ToTable(table =>
+        {
+            table.HasCheckConstraint("CK_AppointmentSlots_ValidWindow", "\"StartsAt\" < \"EndsAt\"");
+            table.HasCheckConstraint("CK_AppointmentSlots_ValidCapacity",
+                "\"Capacity\" > 0 AND \"ReservedCount\" >= 0 AND \"ReservedCount\" <= \"Capacity\"");
+        });
 
         builder.Entity<Notification>().HasIndex(x => new { x.UserId, x.CreatedAt });
         builder.Entity<Notification>()

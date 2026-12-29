@@ -42,7 +42,7 @@ jobs:
             --startup-project src/AbshirYemen.Api \
             --configuration Release \
             --output artifacts/initial-create.sql
-          dotnet ef migrations list \
+          dotnet ef migrations has-pending-model-changes \
             --project src/AbshirYemen.Api \
             --startup-project src/AbshirYemen.Api \
             --configuration Release

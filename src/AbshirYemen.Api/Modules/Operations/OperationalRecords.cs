@@ -5,6 +5,7 @@ public sealed class Appointment
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid UserId { get; set; }
     public Guid? ApplicationId { get; set; }
+    public Guid? AppointmentSlotId { get; set; }
     public string LocationName { get; set; } = string.Empty;
     public DateTimeOffset StartsAt { get; set; }
     public string Status { get; set; } = "Requested";

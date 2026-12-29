@@ -25,10 +25,40 @@ jobs:
         run: dotnet restore AbshirYemen.sln
       - name: Audit vulnerable dependencies
         run: dotnet list AbshirYemen.sln package --vulnerable --include-transitive
+      - name: Install EF Core CLI
+        run: |
+          dotnet tool install --global dotnet-ef --version 10.0.16
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+      - name: Generate and script database migration
+        run: |
+          dotnet ef migrations add InitialCreate \
+            --project src/AbshirYemen.Api \
+            --startup-project src/AbshirYemen.Api \
+            --output-dir Infrastructure/Persistence/Migrations \
+            --configuration Release
+          mkdir -p artifacts
+          dotnet ef migrations script --idempotent \
+            --project src/AbshirYemen.Api \
+            --startup-project src/AbshirYemen.Api \
+            --configuration Release \
+            --output artifacts/initial-create.sql
+          dotnet ef migrations list \
+            --project src/AbshirYemen.Api \
+            --startup-project src/AbshirYemen.Api \
+            --configuration Release
       - name: Build
         run: dotnet build AbshirYemen.sln --configuration Release --no-restore
       - name: Test
         run: dotnet test AbshirYemen.sln --configuration Release --no-build --logger "trx;LogFileName=test-results.trx"
+      - name: Upload generated migration review artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: abshir-yemen-initial-migration
+          path: |
+            src/AbshirYemen.Api/Infrastructure/Persistence/Migrations/
+            artifacts/initial-create.sql
+          if-no-files-found: error
+          retention-days: 14
 
   web:
     name: Next.js web

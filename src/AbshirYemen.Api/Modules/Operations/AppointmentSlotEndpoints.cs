@@ -101,6 +101,7 @@ public static class AppointmentSlotEndpoints
             {
                 UserId = userId,
                 ApplicationId = request.ApplicationId,
+                AppointmentSlotId = slot.Id,
                 LocationName = slot.LocationName,
                 StartsAt = slot.StartsAt,
                 Status = "Booked"
@@ -130,7 +131,7 @@ public static class AppointmentSlotEndpoints
             if (appointment.Status == "Booked")
             {
                 var released = await db.AppointmentSlots
-                    .Where(x => x.LocationName == appointment.LocationName && x.StartsAt == appointment.StartsAt && x.ReservedCount > 0)
+                    .Where(x => x.Id == appointment.AppointmentSlotId && x.ReservedCount > 0)
                     .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.ReservedCount, x => x.ReservedCount - 1), ct);
                 if (released != 1) return Results.Conflict(new { message = "The slot reservation could not be released safely." });
             }

@@ -96,3 +96,17 @@ h1 { font-size: clamp(42px, 5.6vw, 72px); line-height: 1.25; letter-spacing: -2.
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+.service-detail__eyebrow { margin-top: 28px; }
+.application-panel { padding: 26px; }
+.application-panel h2,.service-requirements h2 { margin: 0 0 10px; font-size: 21px; }
+.service-aside { display: grid; align-content: start; gap: 14px; }
+.service-requirements { padding: 24px; }
+.requirement-list { display: grid; gap: 0; margin: 14px 0 0; padding: 0; list-style: none; }
+.requirement-list li { padding: 16px 0; border-top: 1px solid var(--border); }
+.requirement-list li > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.requirement-list li strong { font-size: 13px; }
+.requirement-list li p { margin: 8px 0 5px; color: var(--muted-foreground); font-size: 12px; line-height: 1.8; }
+.requirement-list li small { color: var(--muted-foreground); font-size: 11px; }
+.service-aside > .notice { margin: 0; font-size: 12px; line-height: 1.9; }
+@media (max-width: 800px) { .application-panel,.service-requirements { padding: 20px; } }

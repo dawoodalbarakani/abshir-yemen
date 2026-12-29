@@ -1,16 +1,37 @@
+using System.Security.Claims;
 using AbshirYemen.Api.Infrastructure.Persistence;
+using AbshirYemen.Api.Modules.Applications;
+using AbshirYemen.Api.Modules.Identity;
+using AbshirYemen.Api.Modules.Operations;
+using AbshirYemen.Api.Modules.Services;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? "Host=localhost;Port=5432;Database=abshir_yemen;Username=abshir_app;Password=development-only";
+builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+
+builder.Services.AddIdentityCore<AppUser>(options =>
+{
+    options.User.RequireUniqueEmail = true;
+    options.Password.RequiredLength = 10;
+    options.Password.RequireDigit = true;
+    options.Password.RequireUppercase = true;
+    options.Password.RequireLowercase = true;
+    options.Password.RequireNonAlphanumeric = true;
+})
+.AddRoles<IdentityRole<Guid>>()
+.AddEntityFrameworkStores<AppDbContext>()
+.AddSignInManager();
+
+builder.Services.AddAuthentication(IdentityConstants.BearerScheme).AddBearerToken(IdentityConstants.BearerScheme);
+builder.Services.AddAuthorization();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
-
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-if (!string.IsNullOrWhiteSpace(connectionString))
-{
-    builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
-}
+builder.Services.AddScoped<IPaymentGateway, SandboxPaymentGateway>();
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
@@ -22,8 +43,9 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 }));
 
 var app = builder.Build();
-
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapHealthChecks("/health");
 app.MapGet("/api/v1/platform", () => Results.Ok(new
 {
@@ -31,14 +53,67 @@ app.MapGet("/api/v1/platform", () => Results.Ok(new
     version = "v1",
     status = "operational",
     serviceModel = "hybrid",
-    api = "ASP.NET Core Web API"
+    api = "ASP.NET Core Web API",
+    isGovernmentPlatform = false
 })).WithName("GetPlatformInfo");
 
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
+app.MapGroup("/api/v1/auth").MapIdentityApi<AppUser>();
 
+var services = app.MapGroup("/api/v1/services").WithTags("Services");
+services.MapGet("/", async (AppDbContext db, CancellationToken ct) =>
+    Results.Ok(await db.Services.AsNoTracking().Where(x => x.IsActive)
+        .OrderBy(x => x.NameAr)
+        .Select(x => new { x.Id, x.Slug, x.NameAr, x.NameEn, x.DescriptionAr, x.DeliveryType, x.ProviderName })
+        .ToListAsync(ct)));
+services.MapGet("/{slug}", async (string slug, AppDbContext db, CancellationToken ct) =>
+{
+    var service = await db.Services.AsNoTracking().Where(x => x.IsActive && x.Slug == slug)
+        .Select(x => new { x.Id, x.Slug, x.NameAr, x.NameEn, x.DescriptionAr, x.DeliveryType, x.ProviderName })
+        .SingleOrDefaultAsync(ct);
+    return service is null ? Results.NotFound() : Results.Ok(service);
+});
+
+var applications = app.MapGroup("/api/v1/applications").WithTags("Applications").RequireAuthorization();
+applications.MapPost("/", async (CreateApplicationRequest request, ClaimsPrincipal principal, AppDbContext db, CancellationToken ct) =>
+{
+    var userIdValue = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+    if (!Guid.TryParse(userIdValue, out var userId)) return Results.Unauthorized();
+    if (request.ServiceId == Guid.Empty || string.IsNullOrWhiteSpace(request.PayloadJson))
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["request"] = ["A service and application payload are required."] });
+    try { using var _ = System.Text.Json.JsonDocument.Parse(request.PayloadJson); }
+    catch (System.Text.Json.JsonException) { return Results.ValidationProblem(new Dictionary<string, string[]> { ["payloadJson"] = ["Payload must be valid JSON."] }); }
+
+    var service = await db.Services.SingleOrDefaultAsync(x => x.Id == request.ServiceId && x.IsActive, ct);
+    if (service is null) return Results.NotFound(new { message = "Active service was not found." });
+    var application = new ServiceApplication { UserId = userId, ServiceId = service.Id, PayloadJson = request.PayloadJson, Status = ApplicationStatus.Submitted };
+    db.Applications.Add(application);
+    db.ApplicationEvents.Add(new ApplicationEvent { ApplicationId = application.Id, ToStatus = ApplicationStatus.Submitted, ActorUserId = userId, Note = "Application submitted" });
+    db.AuditLogs.Add(new AuditLog { ActorUserId = userId, Action = "application.submitted", ResourceType = "application", ResourceId = application.Id.ToString() });
+    await db.SaveChangesAsync(ct);
+    return Results.Created($"/api/v1/applications/{application.Id}", new { application.Id, application.ServiceId, application.Status, application.CreatedAt });
+});
+applications.MapGet("/", async (ClaimsPrincipal principal, AppDbContext db, CancellationToken ct) =>
+{
+    var userIdValue = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+    if (!Guid.TryParse(userIdValue, out var userId)) return Results.Unauthorized();
+    var items = await db.Applications.AsNoTracking().Where(x => x.UserId == userId)
+        .OrderByDescending(x => x.CreatedAt)
+        .Select(x => new { x.Id, x.ServiceId, x.Status, x.CreatedAt, x.UpdatedAt })
+        .ToListAsync(ct);
+    return Results.Ok(items);
+});
+applications.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, AppDbContext db, CancellationToken ct) =>
+{
+    var userIdValue = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+    if (!Guid.TryParse(userIdValue, out var userId)) return Results.Unauthorized();
+    var item = await db.Applications.AsNoTracking().Where(x => x.Id == id && x.UserId == userId)
+        .Select(x => new { x.Id, x.ServiceId, x.Status, x.PayloadJson, x.CreatedAt, x.UpdatedAt })
+        .SingleOrDefaultAsync(ct);
+    return item is null ? Results.NotFound() : Results.Ok(item);
+});
+
+if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.Run();
 
+public sealed record CreateApplicationRequest(Guid ServiceId, string PayloadJson);
 public partial class Program { }

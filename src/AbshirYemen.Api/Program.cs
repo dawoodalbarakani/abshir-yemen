@@ -151,6 +151,7 @@ applications.MapGet("/{id:guid}", async (Guid id, System.Security.Claims.ClaimsP
 app.MapOperationalEndpoints();
 app.MapAppointmentSlotEndpoints();
 app.MapOrganizationAdministrationEndpoints();
+app.MapOrganizationMemberEndpoints();
 app.MapAdminEndpoints();
 
 if (app.Environment.IsDevelopment()) app.MapOpenApi();

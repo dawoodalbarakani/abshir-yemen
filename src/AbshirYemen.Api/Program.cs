@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using AbshirYemen.Api.Infrastructure.Persistence;
 using AbshirYemen.Api.Modules.Administration;
 using AbshirYemen.Api.Modules.Applications;
@@ -11,8 +12,13 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? "Host=localhost;Port=5432;Database=abshir_yemen;Username=abshir_app;Password=development-only";
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    if (!builder.Environment.IsDevelopment())
+        throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured outside Development.");
+    connectionString = "Host=localhost;Port=5432;Database=abshir_yemen;Username=abshir_app;Password=development-only";
+}
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -24,6 +30,9 @@ builder.Services.AddIdentityCore<AppUser>(options =>
     options.Password.RequireUppercase = true;
     options.Password.RequireLowercase = true;
     options.Password.RequireNonAlphanumeric = true;
+    options.Lockout.MaxFailedAccessAttempts = 5;
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+    options.Lockout.AllowedForNewUsers = true;
 })
 .AddRoles<IdentityRole<Guid>>()
 .AddEntityFrameworkStores<AppDbContext>()
@@ -32,6 +41,17 @@ builder.Services.AddIdentityCore<AppUser>(options =>
 
 builder.Services.AddAuthentication(IdentityConstants.BearerScheme).AddBearerToken(IdentityConstants.BearerScheme);
 builder.Services.AddAuthorization();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddFixedWindowLimiter("identity", limiter =>
+    {
+        limiter.PermitLimit = 10;
+        limiter.Window = TimeSpan.FromMinutes(1);
+        limiter.QueueLimit = 0;
+        limiter.AutoReplenishment = true;
+    });
+});
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 builder.Services.AddScoped<IPaymentGateway, SandboxPaymentGateway>();
@@ -47,6 +67,7 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 
 var app = builder.Build();
 app.UseCors();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapHealthChecks("/health");
@@ -60,7 +81,7 @@ app.MapGet("/api/v1/platform", () => Results.Ok(new
     isGovernmentPlatform = false
 })).WithName("GetPlatformInfo");
 
-app.MapGroup("/api/v1/auth").MapIdentityApi<AppUser>();
+app.MapGroup("/api/v1/auth").RequireRateLimiting("identity").MapIdentityApi<AppUser>();
 
 var services = app.MapGroup("/api/v1/services").WithTags("Services");
 services.MapGet("/", async (AppDbContext db, CancellationToken ct) =>

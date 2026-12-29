@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using AbshirYemen.Api.Infrastructure.Persistence;
 using AbshirYemen.Api.Modules.Identity;
+using AbshirYemen.Api.Modules.Operations;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 

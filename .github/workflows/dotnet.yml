@@ -2,7 +2,7 @@ name: Build and test
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/core-modules]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -31,11 +31,13 @@ jobs:
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
       - name: Generate and script database migration
         run: |
-          dotnet ef migrations add InitialCreate \
-            --project src/AbshirYemen.Api \
-            --startup-project src/AbshirYemen.Api \
-            --output-dir Infrastructure/Persistence/Migrations \
-            --configuration Release
+          if ! find src/AbshirYemen.Api/Infrastructure/Persistence/Migrations -name '*_InitialCreate.cs' -print -quit 2>/dev/null | grep -q .; then
+            dotnet ef migrations add InitialCreate \
+              --project src/AbshirYemen.Api \
+              --startup-project src/AbshirYemen.Api \
+              --output-dir Infrastructure/Persistence/Migrations \
+              --configuration Release
+          fi
           mkdir -p artifacts
           dotnet ef migrations script --idempotent \
             --project src/AbshirYemen.Api \
@@ -79,3 +81,45 @@ jobs:
         run: npm run typecheck
       - name: Production build
         run: npm run build
+
+  commit-initial-migration:
+    name: Commit generated initial migration
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/core-modules'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout implementation branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/core-modules
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore src/AbshirYemen.Api/AbshirYemen.Api.csproj
+      - name: Install EF Core CLI
+        run: |
+          dotnet tool install --global dotnet-ef --version 10.0.16
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+      - name: Generate migration if missing
+        run: |
+          if ! find src/AbshirYemen.Api/Infrastructure/Persistence/Migrations -name '*_InitialCreate.cs' -print -quit 2>/dev/null | grep -q .; then
+            dotnet ef migrations add InitialCreate \
+              --project src/AbshirYemen.Api \
+              --startup-project src/AbshirYemen.Api \
+              --output-dir Infrastructure/Persistence/Migrations \
+              --configuration Release
+          fi
+      - name: Commit generated migration
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/AbshirYemen.Api/Infrastructure/Persistence/Migrations/
+          if git diff --cached --quiet; then
+            echo "Initial migration already exists; nothing to commit."
+          else
+            git commit -m "chore(database): add generated initial EF Core migration"
+            git push origin HEAD:feature/core-modules
+          fi

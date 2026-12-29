@@ -1,4 +1,4 @@
-name: .NET CI
+name: Build and test
 
 on:
   push:
@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  build-and-test:
+  api:
+    name: .NET API
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -25,3 +26,23 @@ jobs:
         run: dotnet build AbshirYemen.sln --configuration Release --no-restore
       - name: Test
         run: dotnet test AbshirYemen.sln --configuration Release --no-build --logger "trx;LogFileName=test-results.trx"
+
+  web:
+    name: Next.js web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/AbshirYemen.Web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type check
+        run: npm run typecheck
+      - name: Production build
+        run: npm run build

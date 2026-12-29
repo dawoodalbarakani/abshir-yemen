@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getServices } from "@/lib/api";
+import { getServices, type ServiceSummary } from "@/lib/api";
 
 const deliveryLabels = {
   Platform: "خدمة تقدمها المنصة",
@@ -8,7 +8,7 @@ const deliveryLabels = {
 } as const;
 
 export default async function HomePage() {
-  let services = [];
+  let services: ServiceSummary[] = [];
   let unavailable = false;
   try {
     services = await getServices();

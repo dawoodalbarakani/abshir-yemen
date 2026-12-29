@@ -24,6 +24,15 @@ public sealed class PlatformEndpointTests : IClassFixture<WebApplicationFactory<
     }
 
     [Fact]
+    public async Task Unknown_route_returns_a_problem_details_response()
+    {
+        using var response = await _client.GetAsync("/api/v1/route-that-does-not-exist");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
     public async Task PlatformEndpoint_ReturnsHybridPlatformMetadata()
     {
         var response = await _client.GetFromJsonAsync<PlatformResponse>("/api/v1/platform");

@@ -94,6 +94,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<Appointment>()
             .HasOne<ServiceApplication>().WithMany().HasForeignKey(x => x.ApplicationId)
             .OnDelete(DeleteBehavior.SetNull);
+        builder.Entity<Appointment>()
+            .HasOne<AppointmentSlot>().WithMany().HasForeignKey(x => x.AppointmentSlotId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<Appointment>().HasIndex(x => x.AppointmentSlotId);
         builder.Entity<AppointmentSlot>()
             .HasIndex(x => new { x.LocationName, x.StartsAt }).IsUnique();
         builder.Entity<AppointmentSlot>().ToTable(table =>

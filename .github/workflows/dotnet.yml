@@ -54,6 +54,16 @@ jobs:
               --output-dir Infrastructure/Persistence/Migrations \
               --configuration Release
           fi
+          if dotnet ef migrations has-pending-model-changes \
+            --project src/AbshirYemen.Api \
+            --startup-project src/AbshirYemen.Api \
+            --configuration Release 2>&1 | grep -q 'Changes have been made'; then
+            dotnet ef migrations add "SchemaUpdate$(date -u +%Y%m%d%H%M%S)" \
+              --project src/AbshirYemen.Api \
+              --startup-project src/AbshirYemen.Api \
+              --output-dir Infrastructure/Persistence/Migrations \
+              --configuration Release
+          fi
           mkdir -p artifacts
           dotnet ef migrations script --idempotent \
             --project src/AbshirYemen.Api \
@@ -131,6 +141,16 @@ jobs:
         run: |
           if ! find src/AbshirYemen.Api/Infrastructure/Persistence/Migrations -name '*_InitialCreate.cs' -print -quit 2>/dev/null | grep -q .; then
             dotnet ef migrations add InitialCreate \
+              --project src/AbshirYemen.Api \
+              --startup-project src/AbshirYemen.Api \
+              --output-dir Infrastructure/Persistence/Migrations \
+              --configuration Release
+          fi
+          if dotnet ef migrations has-pending-model-changes \
+            --project src/AbshirYemen.Api \
+            --startup-project src/AbshirYemen.Api \
+            --configuration Release 2>&1 | grep -q 'Changes have been made'; then
+            dotnet ef migrations add "SchemaUpdate$(date -u +%Y%m%d%H%M%S)" \
               --project src/AbshirYemen.Api \
               --startup-project src/AbshirYemen.Api \
               --output-dir Infrastructure/Persistence/Migrations \

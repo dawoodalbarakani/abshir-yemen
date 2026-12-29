@@ -1,8 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
-export async function POST() {
-  const response = NextResponse.json({ loggedOut: true });
-  response.cookies.set("abshir_access", "", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 0 });
-  response.cookies.set("abshir_refresh", "", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 0 });
+export async function POST(request: NextRequest) {
+  const response = NextResponse.redirect(new URL("/login", request.url));
+  response.cookies.set("abshir_access", "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 0 });
+  response.cookies.set("abshir_refresh", "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 0 });
   return response;
 }

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using AbshirYemen.Api.Infrastructure.Persistence;
 using AbshirYemen.Api.Modules.Administration;
 using AbshirYemen.Api.Modules.Applications;
@@ -13,6 +14,7 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? "Host=localhost;Port=5432;Database=abshir_yemen;Username=abshir_app;Password=development-only";
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddIdentityCore<AppUser>(options =>
 {
@@ -25,6 +27,7 @@ builder.Services.AddIdentityCore<AppUser>(options =>
 })
 .AddRoles<IdentityRole<Guid>>()
 .AddEntityFrameworkStores<AppDbContext>()
+.AddDefaultTokenProviders()
 .AddSignInManager();
 
 builder.Services.AddAuthentication(IdentityConstants.BearerScheme).AddBearerToken(IdentityConstants.BearerScheme);

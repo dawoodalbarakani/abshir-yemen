@@ -16,7 +16,8 @@ export default function RegisterPage() {
     try {
       const response = await fetch("/api/auth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password }) });
       const result = await response.json().catch(() => ({})) as { message?: string; errors?: Record<string, string[]> };
-      if (!response.ok) throw new Error(result.message ?? Object.values(result.errors ?? {}).flat().join(" ") ?? "تعذر إنشاء الحساب.");
+      const details = Object.values(result.errors ?? {}).flat().join(" ");
+      if (!response.ok) throw new Error(result.message ?? (details || "تعذر إنشاء الحساب."));
       router.push("/login?registered=1");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "حدث خطأ غير متوقع."); }
     finally { setBusy(false); }

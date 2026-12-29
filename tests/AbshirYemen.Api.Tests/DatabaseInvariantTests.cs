@@ -3,6 +3,8 @@ using AbshirYemen.Api.Modules.Applications;
 using AbshirYemen.Api.Modules.Identity;
 using AbshirYemen.Api.Modules.Operations;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Xunit;
 
 namespace AbshirYemen.Api.Tests;
@@ -35,7 +37,8 @@ public sealed class DatabaseInvariantTests
     {
         using var db = CreateContext();
 
-        var slot = db.Model.FindEntityType(typeof(AppointmentSlot))!;
+        var designTimeModel = db.GetService<IDesignTimeModel>().Model;
+        var slot = designTimeModel.FindEntityType(typeof(AppointmentSlot))!;
         var slotIndex = Assert.Single(slot.GetIndexes(),
             index => index.Properties.Select(property => property.Name)
                 .SequenceEqual([nameof(AppointmentSlot.LocationName), nameof(AppointmentSlot.StartsAt)]));

@@ -56,6 +56,7 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 builder.Services.AddOpenApi();
+builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.AddScoped<IPaymentGateway, SandboxPaymentGateway>();
 
@@ -69,11 +70,30 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 }));
 
 var app = builder.Build();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapHealthChecks("/health");
+app.MapGet("/health/ready", async (AppDbContext db, ILogger<Program> logger, CancellationToken ct) =>
+{
+    try
+    {
+        if (await db.Database.CanConnectAsync(ct))
+            return Results.Ok(new { status = "ready", database = "available" });
+    }
+    catch (Exception exception)
+    {
+        logger.LogWarning(exception, "Database readiness check failed.");
+    }
+
+    return Results.Problem(
+        title: "Service not ready",
+        detail: "A required database dependency is unavailable.",
+        statusCode: StatusCodes.Status503ServiceUnavailable);
+}).WithName("GetReadiness");
 app.MapGet("/api/v1/platform", () => Results.Ok(new
 {
     name = "Abshir Yemen",

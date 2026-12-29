@@ -37,6 +37,7 @@ builder.Services.AddIdentityCore<AppUser>(options =>
 })
 .AddRoles<IdentityRole<Guid>>()
 .AddEntityFrameworkStores<AppDbContext>()
+.AddApiEndpoints()
 .AddDefaultTokenProviders()
 .AddSignInManager();
 

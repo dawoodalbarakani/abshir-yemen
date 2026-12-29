@@ -152,6 +152,7 @@ app.MapOperationalEndpoints();
 app.MapAppointmentSlotEndpoints();
 app.MapOrganizationAdministrationEndpoints();
 app.MapOrganizationMemberEndpoints();
+app.MapOrganizationNotificationEndpoints();
 app.MapAdminEndpoints();
 
 if (app.Environment.IsDevelopment()) app.MapOpenApi();

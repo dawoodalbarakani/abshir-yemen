@@ -43,6 +43,8 @@ jobs:
         run: |
           dotnet tool install --global dotnet-ef --version 10.0.16
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+      - name: Compile API before EF tooling
+        run: dotnet build src/AbshirYemen.Api/AbshirYemen.Api.csproj --configuration Release --no-restore
       - name: Generate and script database migration
         run: |
           if ! find src/AbshirYemen.Api/Infrastructure/Persistence/Migrations -name '*_InitialCreate.cs' -print -quit 2>/dev/null | grep -q .; then

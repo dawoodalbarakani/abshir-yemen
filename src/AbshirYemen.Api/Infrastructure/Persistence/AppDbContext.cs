@@ -32,22 +32,91 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
         builder.Entity<ServiceCategory>().HasIndex(x => x.Slug).IsUnique();
+        builder.Entity<ServiceCategory>().Property(x => x.NameAr).HasMaxLength(200).IsRequired();
+
         builder.Entity<ServiceDefinition>().HasIndex(x => x.Slug).IsUnique();
         builder.Entity<ServiceDefinition>().Property(x => x.DeliveryType).HasConversion<string>();
         builder.Entity<ServiceDefinition>().Property(x => x.NameAr).HasMaxLength(200).IsRequired();
+        builder.Entity<ServiceDefinition>()
+            .HasOne<ServiceCategory>().WithMany().HasForeignKey(x => x.CategoryId)
+            .OnDelete(DeleteBehavior.SetNull);
+
         builder.Entity<ServiceRequirement>().Property(x => x.NameAr).HasMaxLength(200).IsRequired();
         builder.Entity<ServiceRequirement>().HasIndex(x => new { x.ServiceId, x.SortOrder });
+        builder.Entity<ServiceRequirement>()
+            .HasOne<ServiceDefinition>().WithMany().HasForeignKey(x => x.ServiceId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         builder.Entity<Organization>().Property(x => x.Name).HasMaxLength(200).IsRequired();
         builder.Entity<OrganizationMember>().HasIndex(x => new { x.OrganizationId, x.UserId }).IsUnique();
+        builder.Entity<OrganizationMember>()
+            .HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<OrganizationMember>()
+            .HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         builder.Entity<ServiceApplication>().Property(x => x.Status).HasConversion<string>();
         builder.Entity<ServiceApplication>().HasIndex(x => new { x.UserId, x.CreatedAt });
+        builder.Entity<ServiceApplication>()
+            .HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<ServiceApplication>()
+            .HasOne<ServiceDefinition>().WithMany().HasForeignKey(x => x.ServiceId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.Entity<ApplicationEvent>().Property(x => x.FromStatus).HasConversion<string>();
         builder.Entity<ApplicationEvent>().Property(x => x.ToStatus).HasConversion<string>();
+        builder.Entity<ApplicationEvent>()
+            .HasOne<ServiceApplication>().WithMany().HasForeignKey(x => x.ApplicationId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<ApplicationEvent>()
+            .HasOne<AppUser>().WithMany().HasForeignKey(x => x.ActorUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.Entity<ApplicationAttachment>().HasIndex(x => x.ApplicationId);
+        builder.Entity<ApplicationAttachment>()
+            .HasOne<ServiceApplication>().WithMany().HasForeignKey(x => x.ApplicationId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<ApplicationAttachment>()
+            .HasOne<AppUser>().WithMany().HasForeignKey(x => x.UploadedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<Appointment>().HasIndex(x => new { x.UserId, x.StartsAt });
+        builder.Entity<Appointment>()
+            .HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<Appointment>()
+            .HasOne<ServiceApplication>().WithMany().HasForeignKey(x => x.ApplicationId)
+            .OnDelete(DeleteBehavior.SetNull);
         builder.Entity<AppointmentSlot>().HasIndex(x => new { x.LocationName, x.StartsAt });
+
+        builder.Entity<Notification>().HasIndex(x => new { x.UserId, x.CreatedAt });
+        builder.Entity<Notification>()
+            .HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<NotificationDeliveryAttempt>()
+            .HasOne<Notification>().WithMany().HasForeignKey(x => x.NotificationId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         builder.Entity<PaymentRecord>().HasIndex(x => x.ApplicationId);
+        builder.Entity<PaymentRecord>().HasIndex(x => new { x.UserId, x.CreatedAt });
+        builder.Entity<PaymentRecord>()
+            .HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<PaymentRecord>()
+            .HasOne<ServiceApplication>().WithMany().HasForeignKey(x => x.ApplicationId)
+            .OnDelete(DeleteBehavior.SetNull);
         builder.Entity<PaymentEvent>().HasIndex(x => new { x.PaymentId, x.OccurredAt });
+        builder.Entity<PaymentEvent>()
+            .HasOne<PaymentRecord>().WithMany().HasForeignKey(x => x.PaymentId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         builder.Entity<AuditLog>().HasIndex(x => new { x.ResourceType, x.ResourceId, x.OccurredAt });
+        builder.Entity<AuditLog>()
+            .HasOne<AppUser>().WithMany().HasForeignKey(x => x.ActorUserId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

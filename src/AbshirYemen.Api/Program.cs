@@ -168,6 +168,7 @@ applications.MapGet("/{id:guid}", async (Guid id, System.Security.Claims.ClaimsP
     return item is null ? Results.NotFound() : Results.Ok(item);
 });
 
+app.MapApplicationAttachmentEndpoints();
 app.MapOperationalEndpoints();
 app.MapAppointmentSlotEndpoints();
 app.MapOrganizationAdministrationEndpoints();

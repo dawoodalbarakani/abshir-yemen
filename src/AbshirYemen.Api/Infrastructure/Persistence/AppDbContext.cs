@@ -79,7 +79,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             .HasOne<AppUser>().WithMany().HasForeignKey(x => x.ActorUserId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.Entity<ApplicationAttachment>().HasIndex(x => x.ApplicationId);
+        builder.Entity<ApplicationAttachment>().Property(x => x.Status).HasConversion<string>();
+        builder.Entity<ApplicationAttachment>().Property(x => x.FileName).HasMaxLength(255).IsRequired();
+        builder.Entity<ApplicationAttachment>().Property(x => x.ContentType).HasMaxLength(150).IsRequired();
+        builder.Entity<ApplicationAttachment>().Property(x => x.StorageKey).HasMaxLength(512).IsRequired();
+        builder.Entity<ApplicationAttachment>().Property(x => x.Sha256Checksum).HasMaxLength(64);
+        builder.Entity<ApplicationAttachment>().Property(x => x.ReviewNote).HasMaxLength(1000);
+        builder.Entity<ApplicationAttachment>().HasIndex(x => new { x.ApplicationId, x.UploadedAt });
+        builder.Entity<ApplicationAttachment>().HasIndex(x => x.Status);
+        builder.Entity<ApplicationAttachment>()
+            .HasOne<AppUser>().WithMany().HasForeignKey(x => x.ReviewedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
         builder.Entity<ApplicationAttachment>()
             .HasOne<ServiceApplication>().WithMany().HasForeignKey(x => x.ApplicationId)
             .OnDelete(DeleteBehavior.Cascade);

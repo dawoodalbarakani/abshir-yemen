@@ -14,6 +14,9 @@ public static class OrganizationPolicy
         return null;
     }
 
+    public static bool CanManageMembers(string? role) =>
+        string.Equals(role, "OrganizationAdmin", StringComparison.Ordinal);
+
     public static bool TryNormalizeMemberRole(string? role, out string normalized)
     {
         normalized = role?.Trim() ?? string.Empty;

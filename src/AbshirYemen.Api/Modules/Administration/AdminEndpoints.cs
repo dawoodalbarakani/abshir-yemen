@@ -225,15 +225,19 @@ public static class AdminEndpoints
 
         group.MapPost("/services", async (CreateServiceRequest request, ClaimsPrincipal principal, AppDbContext db, CancellationToken ct) =>
         {
-            if (string.IsNullOrWhiteSpace(request.Slug) || string.IsNullOrWhiteSpace(request.NameAr) ||
-                request.Slug.Length > 100 || request.NameAr.Length > 200)
+            var actorId = GetActorId(principal);
+            if (actorId is null) return Results.Unauthorized();
+            if (!ServiceCatalogPolicy.TryNormalizeSlug(request.Slug, out var slug) ||
+                string.IsNullOrWhiteSpace(request.NameAr) || request.NameAr.Trim().Length > 200)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["service"] = ["A valid slug and Arabic service name are required."] });
             if (!Enum.IsDefined(request.DeliveryType)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["deliveryType"] = ["Unsupported service delivery type."] });
-            var slug = request.Slug.Trim().ToLowerInvariant();
+            if (request.CategoryId is Guid categoryId &&
+                !await db.ServiceCategories.AnyAsync(x => x.Id == categoryId && x.IsActive, ct))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["categoryId"] = ["The selected active category was not found."] });
             if (await db.Services.AnyAsync(x => x.Slug == slug, ct)) return Results.Conflict(new { message = "Service slug already exists." });
-            var service = new ServiceDefinition { Slug = slug, NameAr = request.NameAr.Trim(), NameEn = request.NameEn?.Trim() ?? string.Empty, DescriptionAr = request.DescriptionAr?.Trim() ?? string.Empty, DeliveryType = request.DeliveryType, ProviderName = string.IsNullOrWhiteSpace(request.ProviderName) ? "Abshir Yemen" : request.ProviderName.Trim(), IsActive = request.IsActive };
+            var service = new ServiceDefinition { CategoryId = request.CategoryId, Slug = slug, NameAr = request.NameAr.Trim(), NameEn = request.NameEn?.Trim() ?? string.Empty, DescriptionAr = request.DescriptionAr?.Trim() ?? string.Empty, DeliveryType = request.DeliveryType, ProviderName = string.IsNullOrWhiteSpace(request.ProviderName) ? "Abshir Yemen" : request.ProviderName.Trim(), IsActive = request.IsActive };
             db.Services.Add(service);
-            db.AuditLogs.Add(new AuditLog { ActorUserId = GetActorId(principal), Action = "service.created", ResourceType = "service", ResourceId = service.Id.ToString() });
+            db.AuditLogs.Add(new AuditLog { ActorUserId = actorId, Action = "service.created", ResourceType = "service", ResourceId = service.Id.ToString() });
             await db.SaveChangesAsync(ct);
             return Results.Created($"/api/v1/services/{service.Slug}", service);
         }).RequireAuthorization(policy => policy.RequireRole("PlatformAdmin"));
@@ -287,7 +291,7 @@ public static class AdminEndpoints
         string.Join(',', mimeTypes.Split(',').Select(value => value.Trim()));
 }
 
-public sealed record CreateServiceRequest(string Slug, string NameAr, ServiceDeliveryType DeliveryType, string? NameEn = null, string? DescriptionAr = null, string? ProviderName = null, bool IsActive = true);
+public sealed record CreateServiceRequest(string Slug, string NameAr, ServiceDeliveryType DeliveryType, string? NameEn = null, string? DescriptionAr = null, string? ProviderName = null, bool IsActive = true, Guid? CategoryId = null);
 public sealed record CreateServiceCategoryRequest(string Slug, string NameAr, int SortOrder = 0, bool IsActive = true);
 public sealed record UpdateServiceCategoryRequest(string Slug, string NameAr, int SortOrder = 0, bool IsActive = true);
 public sealed record CreateServiceRequirementRequest(string NameAr, string? DescriptionAr, string AllowedMimeTypes, long MaxFileSizeBytes, int SortOrder = 0, bool IsRequired = true);

@@ -5,6 +5,7 @@ using AbshirYemen.Api.Modules.Administration;
 using AbshirYemen.Api.Modules.Applications;
 using AbshirYemen.Api.Modules.Identity;
 using AbshirYemen.Api.Modules.Operations;
+using AbshirYemen.Api.Modules.Organizations;
 using AbshirYemen.Api.Modules.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
@@ -148,6 +149,7 @@ applications.MapGet("/{id:guid}", async (Guid id, System.Security.Claims.ClaimsP
 });
 
 app.MapOperationalEndpoints();
+app.MapOrganizationAdministrationEndpoints();
 app.MapAdminEndpoints();
 
 if (app.Environment.IsDevelopment()) app.MapOpenApi();

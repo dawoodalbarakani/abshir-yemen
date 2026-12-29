@@ -10,6 +10,17 @@ public sealed class Appointment
     public string Status { get; set; } = "Requested";
 }
 
+public sealed class AppointmentSlot
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string LocationName { get; set; } = string.Empty;
+    public DateTimeOffset StartsAt { get; set; }
+    public DateTimeOffset EndsAt { get; set; }
+    public int Capacity { get; set; }
+    public int ReservedCount { get; set; }
+    public bool IsOpen { get; set; } = true;
+}
+
 public sealed class Notification
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -19,6 +30,17 @@ public sealed class Notification
     public string Body { get; set; } = string.Empty;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? ReadAt { get; set; }
+}
+
+public sealed class NotificationDeliveryAttempt
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid NotificationId { get; set; }
+    public string Channel { get; set; } = "InApp";
+    public string Status { get; set; } = "Queued";
+    public int AttemptNumber { get; set; } = 1;
+    public string? ErrorCode { get; set; }
+    public DateTimeOffset AttemptedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 public interface IPaymentGateway
@@ -50,5 +72,14 @@ public sealed class AuditLog
     public string Action { get; set; } = string.Empty;
     public string ResourceType { get; set; } = string.Empty;
     public string ResourceId { get; set; } = string.Empty;
+    public DateTimeOffset OccurredAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class PaymentEvent
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid PaymentId { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string? ProviderReference { get; set; }
     public DateTimeOffset OccurredAt { get; set; } = DateTimeOffset.UtcNow;
 }

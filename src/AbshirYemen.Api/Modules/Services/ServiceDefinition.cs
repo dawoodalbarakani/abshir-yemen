@@ -29,3 +29,15 @@ public sealed class ServiceCategory
     public int SortOrder { get; set; }
     public bool IsActive { get; set; }
 }
+
+public sealed class ServiceRequirement
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ServiceId { get; set; }
+    public string NameAr { get; set; } = string.Empty;
+    public string DescriptionAr { get; set; } = string.Empty;
+    public bool IsRequired { get; set; } = true;
+    public string AllowedMimeTypes { get; set; } = "application/pdf,image/jpeg,image/png";
+    public long MaxFileSizeBytes { get; set; } = 5 * 1024 * 1024;
+    public int SortOrder { get; set; }
+}

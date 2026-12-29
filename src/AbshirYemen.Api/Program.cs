@@ -97,6 +97,15 @@ services.MapGet("/{slug}", async (string slug, AppDbContext db, CancellationToke
         .SingleOrDefaultAsync(ct);
     return service is null ? Results.NotFound() : Results.Ok(service);
 });
+services.MapGet("/{slug}/requirements", async (string slug, AppDbContext db, CancellationToken ct) =>
+{
+    var serviceId = await db.Services.AsNoTracking().Where(x => x.IsActive && x.Slug == slug).Select(x => (Guid?)x.Id).SingleOrDefaultAsync(ct);
+    if (serviceId is null) return Results.NotFound();
+    var requirements = await db.ServiceRequirements.AsNoTracking().Where(x => x.ServiceId == serviceId)
+        .OrderBy(x => x.SortOrder).Select(x => new { x.Id, x.NameAr, x.DescriptionAr, x.IsRequired, x.AllowedMimeTypes, x.MaxFileSizeBytes })
+        .ToListAsync(ct);
+    return Results.Ok(requirements);
+});
 
 var applications = app.MapGroup("/api/v1/applications").WithTags("Applications").RequireAuthorization();
 applications.MapPost("/", async (CreateApplicationRequest request, System.Security.Claims.ClaimsPrincipal principal, AppDbContext db, CancellationToken ct) =>

@@ -22,6 +22,14 @@ public sealed class ApplicationEvent
     public DateTimeOffset OccurredAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
+public enum ApplicationAttachmentStatus
+{
+    Uploaded,
+    UnderReview,
+    Accepted,
+    Rejected
+}
+
 public sealed class ApplicationAttachment
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -31,5 +39,10 @@ public sealed class ApplicationAttachment
     public string ContentType { get; set; } = string.Empty;
     public long SizeBytes { get; set; }
     public string StorageKey { get; set; } = string.Empty;
+    public string? Sha256Checksum { get; set; }
+    public ApplicationAttachmentStatus Status { get; set; } = ApplicationAttachmentStatus.Uploaded;
+    public Guid? ReviewedByUserId { get; set; }
+    public DateTimeOffset? ReviewedAt { get; set; }
+    public string? ReviewNote { get; set; }
     public DateTimeOffset UploadedAt { get; set; } = DateTimeOffset.UtcNow;
 }

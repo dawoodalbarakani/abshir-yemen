@@ -31,7 +31,11 @@ public static class ApplicationStaffEndpoints
    var assignment=await db.ApplicationAssignments.SingleOrDefaultAsync(x=>x.ApplicationId==applicationId,ct);
    var action=assignment is null?"application.assigned":"application.reassigned";
    if(assignment is null){assignment=new ApplicationAssignment{ApplicationId=applicationId,OrganizationId=organizationId};db.ApplicationAssignments.Add(assignment);}
-   assignment.AssignedToUserId=request.AssignedToUserId;assignment.AssignedByUserId=actorId;assignment.AssignedAt=DateTimeOffset.UtcNow;assignment.Note=string.IsNullOrWhiteSpace(request.Note)?null:request.Note.Trim();
+   var assignedAt=DateTimeOffset.UtcNow;
+   db.ApplicationAssignmentHistory.Add(ApplicationAssignmentHistory.Create(
+    applicationId,organizationId,assignment.AssignedToUserId==Guid.Empty?null:assignment.AssignedToUserId,
+    request.AssignedToUserId,actorId,request.Note,assignedAt));
+   assignment.AssignedToUserId=request.AssignedToUserId;assignment.AssignedByUserId=actorId;assignment.AssignedAt=assignedAt;assignment.Note=string.IsNullOrWhiteSpace(request.Note)?null:request.Note.Trim();
    db.AuditLogs.Add(new AuditLog{ActorUserId=actorId,Action=action,ResourceType="application",ResourceId=applicationId.ToString()});
    db.Notifications.Add(new Notification{UserId=request.AssignedToUserId,Title="تم إسناد طلب إليك",Body=$"تم إسناد الطلب {applicationId} إليك للمراجعة."});
    await db.SaveChangesAsync(ct);
@@ -58,10 +62,13 @@ public static class ApplicationStaffEndpoints
    if(!TryUser(principal,out var actorId)) return Results.Unauthorized();
    var member=await db.OrganizationMembers.AsNoTracking().SingleOrDefaultAsync(x=>x.OrganizationId==organizationId&&x.UserId==actorId,ct);
    if(member is null||!ApplicationStaffPolicy.CanAccessQueue(member.Role)) return Results.NotFound();
-   var assignment=await db.ApplicationAssignments.AsNoTracking().Where(x=>x.ApplicationId==applicationId&&x.OrganizationId==organizationId&&(member.Role=="OrganizationAdmin"||x.AssignedToUserId==actorId)).Select(x=>new{x.Id,x.AssignedByUserId,x.AssignedToUserId,x.Note,x.AssignedAt}).SingleOrDefaultAsync(ct);
+   var assignment=await db.ApplicationAssignments.AsNoTracking().Where(x=>x.ApplicationId==applicationId&&x.OrganizationId==organizationId).Select(x=>new{x.Id,x.AssignedByUserId,x.AssignedToUserId,x.Note,x.AssignedAt}).SingleOrDefaultAsync(ct);
    if(assignment is null)return Results.NotFound();
+   if(member.Role=="ServiceOfficer"&&assignment.AssignedToUserId!=actorId)return Results.NotFound();
+   var history=await db.ApplicationAssignmentHistory.AsNoTracking().Where(x=>x.ApplicationId==applicationId&&x.OrganizationId==organizationId)
+    .OrderBy(x=>x.AssignedAt).Select(x=>new{x.Id,x.PreviousAssignedToUserId,x.AssignedToUserId,x.AssignedByUserId,x.Action,x.Note,x.AssignedAt}).ToListAsync(ct);
    var events=await db.ApplicationEvents.AsNoTracking().Where(x=>x.ApplicationId==applicationId).OrderBy(x=>x.OccurredAt).Select(x=>new{x.Id,x.FromStatus,x.ToStatus,x.ActorUserId,x.Note,x.OccurredAt}).ToListAsync(ct);
-   return Results.Ok(new{events,assignment});
+   return Results.Ok(new{events,assignment,assignmentHistory=history});
   }).WithName("GetOrganizationApplicationTimeline");
   return app;
  }

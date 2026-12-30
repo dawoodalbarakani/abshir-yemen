@@ -22,6 +22,45 @@ namespace AbshirYemen.Api.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("AbshirYemen.Api.Modules.Applications.ApplicationAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("AssignedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AssignedToUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApplicationId")
+                        .IsUnique();
+
+                    b.HasIndex("AssignedByUserId");
+
+                    b.HasIndex("AssignedToUserId");
+
+                    b.HasIndex("OrganizationId", "AssignedToUserId", "AssignedAt");
+
+                    b.ToTable("ApplicationAssignments");
+                });
+
             modelBuilder.Entity("AbshirYemen.Api.Modules.Applications.ApplicationAttachment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -620,6 +659,9 @@ namespace AbshirYemen.Api.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("ProviderOrganizationId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasColumnType("text");
@@ -627,6 +669,8 @@ namespace AbshirYemen.Api.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("ProviderOrganizationId");
 
                     b.HasIndex("Slug")
                         .IsUnique();
@@ -802,6 +846,33 @@ namespace AbshirYemen.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("AbshirYemen.Api.Modules.Applications.ApplicationAssignment", b =>
+                {
+                    b.HasOne("AbshirYemen.Api.Modules.Applications.ServiceApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AbshirYemen.Api.Modules.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AbshirYemen.Api.Modules.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedToUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AbshirYemen.Api.Modules.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AbshirYemen.Api.Modules.Applications.ApplicationAttachment", b =>
                 {
                     b.HasOne("AbshirYemen.Api.Modules.Applications.ServiceApplication", null)
@@ -940,6 +1011,11 @@ namespace AbshirYemen.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("AbshirYemen.Api.Modules.Services.ServiceCategory", null)
                         .WithMany()
                         .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AbshirYemen.Api.Modules.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("ProviderOrganizationId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 

@@ -19,6 +19,10 @@
 - `GET /api/v1/services` and `GET /api/v1/services/{slug}` — active service catalogue.
 - `POST /api/v1/applications` — authenticated application submission with JSON payload validation.
 - `GET /api/v1/applications` and `GET /api/v1/applications/{id}` — authenticated, owner-scoped application access.
+- `POST /api/v1/applications/{id}/attachments` — private attachment upload (PDF, PNG, JPEG; max 10 MB; signature validation and SHA-256 checksum).
+- `GET /api/v1/applications/{id}/attachments` — owner-scoped attachment metadata.
+- `GET /api/v1/applications/{id}/attachments/{attachmentId}/content` — owner-scoped private download.
+- `POST /api/v1/admin/applications/{id}/attachments/{attachmentId}/review` — PlatformAdmin document review with audit logging.
 
 ## Local development
 
@@ -38,7 +42,7 @@ export ConnectionStrings__DefaultConnection='Host=localhost;Port=5432;Database=a
 dotnet run --project src/AbshirYemen.Api
 ```
 
-API base URL: `http://localhost:5000`.
+API base URL: `http://localhost:5000`. Private local attachments are stored under `App_Data/private-attachments` by default; set `FileStorage__RootPath` to a persistent, non-public directory in deployment.
 
 ### 3. Web
 
@@ -61,9 +65,9 @@ The GitHub Actions workflow also type-checks and builds the Next.js app.
 
 ## Module status
 
-Identity and bearer API foundation, service catalogue reads, authenticated application submission and owner-scoped reads, organization persistence, appointment/notification/payment/partner persistence contracts, audit records, and lifecycle policy are in the repository. Organization administration, service management, application review, appointment booking, notification delivery, real payment integrations, partner adapters, and production frontend account flows are still being implemented.
+Identity and bearer API foundation, service catalogue, authenticated application submission, private attachment upload/download, document review workflow, organization administration, appointment booking, in-app notifications, sandbox payment flow, partner integration records, and audit logging are implemented in the repository. Production object storage, malware scanning, external partner integrations, and real payment processing are not enabled.
 
-EF Core migrations have not yet been generated. Before persistent deployment, generate and review migrations, then apply them through a controlled release process.
+EF Core migrations are maintained in source control. Review and apply them through a controlled release process before persistent deployment.
 
 ## Security release gates
 

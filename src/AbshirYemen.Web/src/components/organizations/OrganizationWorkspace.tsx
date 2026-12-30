@@ -11,6 +11,7 @@ interface Attachment { id: string; fileName: string; contentType: string; sizeBy
 interface Timeline {
   events: Array<{ id: string; fromStatus: string; toStatus: string; actorUserId: string; note: string | null; occurredAt: string }>;
   assignment: { assignedByUserId: string; assignedToUserId: string; note: string | null; assignedAt: string };
+  assignmentHistory: Array<{ id: string; previousAssignedToUserId: string | null; assignedToUserId: string; assignedByUserId: string; action: "Assigned" | "Reassigned"; note: string | null; assignedAt: string }>;
 }
 const statusLabels: Record<string, string> = {
   Submitted: "تم الاستلام", UnderReview: "قيد المراجعة", AwaitingUser: "بانتظار استكمال المستخدم",
@@ -184,6 +185,14 @@ export default function OrganizationWorkspace({ organizationId }: { organization
                   <h3>سجل الإجراءات</h3>
                   {!timeline ? <p className="attachment-help">جارٍ تحميل السجل...</p> : <>
                     <p className="attachment-help">آخر إسناد: {dateFormat.format(new Date(timeline.assignment.assignedAt))}</p>
+                    <h4>تاريخ الإسناد وإعادة الإسناد</h4>
+                    {timeline.assignmentHistory.length === 0 ? <p className="attachment-help">لا توجد تغييرات إسناد مسجلة.</p> : <ol className="workspace-timeline">{timeline.assignmentHistory.map(entry => <li key={entry.id}>
+                      <strong>{entry.action === "Reassigned" ? "إعادة إسناد" : "إسناد أولي"}</strong>
+                      <small>{dateFormat.format(new Date(entry.assignedAt))}</small>
+                      <p>{entry.previousAssignedToUserId ? `من الموظف ${entry.previousAssignedToUserId} إلى ${entry.assignedToUserId}` : `إلى الموظف ${entry.assignedToUserId}`}</p>
+                      {entry.note ? <p>السبب / الملاحظة: {entry.note}</p> : null}
+                    </li>)}</ol>}
+                    <h4>تاريخ حالة الطلب</h4>
                     <ol className="workspace-timeline">{timeline.events.map(event => <li key={event.id}><strong>{statusLabels[event.toStatus] ?? event.toStatus}</strong><small>{dateFormat.format(new Date(event.occurredAt))}</small>{event.note ? <p>{event.note}</p> : null}</li>)}</ol>
                   </>}
                 </div>

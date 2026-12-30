@@ -19,6 +19,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<OrganizationMember> OrganizationMembers => Set<OrganizationMember>();
     public DbSet<ServiceApplication> Applications => Set<ServiceApplication>();
     public DbSet<ApplicationAssignment> ApplicationAssignments => Set<ApplicationAssignment>();
+    public DbSet<ApplicationAssignmentHistory> ApplicationAssignmentHistory => Set<ApplicationAssignmentHistory>();
     public DbSet<ApplicationEvent> ApplicationEvents => Set<ApplicationEvent>();
     public DbSet<ApplicationAttachment> ApplicationAttachments => Set<ApplicationAttachment>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
@@ -70,6 +71,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<ApplicationAssignment>().HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict);
         builder.Entity<ApplicationAssignment>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.AssignedToUserId).OnDelete(DeleteBehavior.Restrict);
         builder.Entity<ApplicationAssignment>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.AssignedByUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<ApplicationAssignmentHistory>().HasIndex(x => new { x.ApplicationId, x.AssignedAt });
+        builder.Entity<ApplicationAssignmentHistory>().HasIndex(x => new { x.OrganizationId, x.AssignedToUserId, x.AssignedAt });
+        builder.Entity<ApplicationAssignmentHistory>().Property(x => x.Action).HasMaxLength(30).IsRequired();
+        builder.Entity<ApplicationAssignmentHistory>().Property(x => x.Note).HasMaxLength(1000);
+        builder.Entity<ApplicationAssignmentHistory>().HasOne<ServiceApplication>().WithMany().HasForeignKey(x => x.ApplicationId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<ApplicationAssignmentHistory>().HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<ApplicationAssignmentHistory>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.PreviousAssignedToUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<ApplicationAssignmentHistory>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.AssignedToUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<ApplicationAssignmentHistory>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.AssignedByUserId).OnDelete(DeleteBehavior.Restrict);
         builder.Entity<ServiceApplication>().Property(x => x.PayloadJson).HasColumnType("jsonb");
         builder.Entity<ServiceApplication>().HasIndex(x => new { x.UserId, x.CreatedAt });
         builder.Entity<ServiceApplication>()

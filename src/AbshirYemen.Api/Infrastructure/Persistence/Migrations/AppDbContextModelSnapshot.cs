@@ -61,6 +61,54 @@ namespace AbshirYemen.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("ApplicationAssignments");
                 });
 
+            modelBuilder.Entity("AbshirYemen.Api.Modules.Applications.ApplicationAssignmentHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("AssignedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AssignedToUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PreviousAssignedToUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedByUserId");
+
+                    b.HasIndex("AssignedToUserId");
+
+                    b.HasIndex("PreviousAssignedToUserId");
+
+                    b.HasIndex("ApplicationId", "AssignedAt");
+
+                    b.HasIndex("OrganizationId", "AssignedToUserId", "AssignedAt");
+
+                    b.ToTable("ApplicationAssignmentHistory");
+                });
+
             modelBuilder.Entity("AbshirYemen.Api.Modules.Applications.ApplicationAttachment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -871,6 +919,38 @@ namespace AbshirYemen.Api.Infrastructure.Persistence.Migrations
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AbshirYemen.Api.Modules.Applications.ApplicationAssignmentHistory", b =>
+                {
+                    b.HasOne("AbshirYemen.Api.Modules.Applications.ServiceApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AbshirYemen.Api.Modules.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AbshirYemen.Api.Modules.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedToUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AbshirYemen.Api.Modules.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AbshirYemen.Api.Modules.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("PreviousAssignedToUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("AbshirYemen.Api.Modules.Applications.ApplicationAttachment", b =>

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using AbshirYemen.Api.Infrastructure.Persistence;
 using AbshirYemen.Api.Modules.Operations;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Mvc;
 
 namespace AbshirYemen.Api.Modules.Applications;
 
@@ -82,7 +83,7 @@ public static class ApplicationAttachmentEndpoints
                 await storage.DeleteAsync(storageKey, CancellationToken.None);
                 throw;
             }
-        }).DisableAntiforgery().WithRequestSizeLimit(11 * 1024 * 1024).WithName("UploadApplicationAttachment");
+        }).DisableAntiforgery().WithMetadata(new RequestSizeLimitAttribute(11 * 1024 * 1024)).WithName("UploadApplicationAttachment");
 
         ownerGroup.MapGet("/{applicationId:guid}/attachments/{attachmentId:guid}/content", async (
             Guid applicationId, Guid attachmentId, ClaimsPrincipal principal, AppDbContext db,

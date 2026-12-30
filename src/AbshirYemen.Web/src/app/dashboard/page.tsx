@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import ApplicationAttachments from "@/components/applications/ApplicationAttachments";
 
 interface ApplicationSummary { id: string; serviceId: string; status: string; createdAt: string; }
 interface NotificationSummary { id: string; title: string; body: string; createdAt: string; readAt: string | null; }
@@ -83,6 +84,7 @@ export default async function DashboardPage() {
               <Card className="list-card" key={item.id}>
                 <div className="list-card__top"><strong>طلب #{item.id.slice(0, 8)}</strong><Badge variant={item.status === "Approved" || item.status === "Completed" ? "success" : "muted"}>{statusLabels[item.status] ?? item.status}</Badge></div>
                 <small>تاريخ التقديم: {dateFormatter.format(new Date(item.createdAt))}</small>
+                <ApplicationAttachments applicationId={item.id} />
               </Card>
             ))}
           </section>

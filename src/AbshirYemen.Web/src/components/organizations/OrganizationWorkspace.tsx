@@ -7,6 +7,7 @@ interface WorkItem {
   id: string; serviceId: string; userId: string; status: string; createdAt: string;
   assignedToUserId: string; assignedAt: string; note: string | null;
 }
+interface Attachment { id: string; fileName: string; contentType: string; sizeBytes: number; sha256Checksum: string | null; status: string; uploadedAt: string; reviewedAt: string | null; reviewNote: string | null; }
 interface Timeline {
   events: Array<{ id: string; fromStatus: string; toStatus: string; actorUserId: string; note: string | null; occurredAt: string }>;
   assignment: { assignedByUserId: string; assignedToUserId: string; note: string | null; assignedAt: string };
@@ -24,6 +25,8 @@ export default function OrganizationWorkspace({ organizationId }: { organization
   const [assignmentNote, setAssignmentNote] = useState("");
   const [documentNote, setDocumentNote] = useState("");
   const [timeline, setTimeline] = useState<Timeline | null>(null);
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -47,6 +50,29 @@ export default function OrganizationWorkspace({ organizationId }: { organization
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [refresh]);
+
+  async function loadAttachments(id: string) {
+    const response = await fetch(`${queueUrl}/${encodeURIComponent(id)}/attachments`, { cache: "no-store" });
+    const payload = await response.json().catch(() => []);
+    if (!response.ok) throw new Error(payload.message ?? "تعذر تحميل المرفقات.");
+    setAttachments(payload as Attachment[]);
+  }
+
+  async function reviewAttachment(attachmentId: string, status: "Accepted" | "Rejected") {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const note = reviewNotes[attachmentId]?.trim() ?? "";
+      if (status === "Rejected" && !note) throw new Error("يرجى كتابة سبب الرفض.");
+      const response = await fetch(`${queueUrl}/${encodeURIComponent(selected)}/attachments/${encodeURIComponent(attachmentId)}/review`, {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ status, note: note || null }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message ?? Object.values(payload.errors ?? {}).flat()[0] ?? "تعذرت مراجعة المستند.");
+      setMessage(status === "Accepted" ? "تم قبول المستند." : "تم رفض المستند.");
+      await loadAttachments(selected);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "تعذرت مراجعة المستند."); }
+    finally { setBusy(false); }
+  }
 
   async function loadTimeline(id: string) {
     const response = await fetch(actionUrl(id, "timeline"), { cache: "no-store" });
@@ -78,8 +104,8 @@ export default function OrganizationWorkspace({ organizationId }: { organization
   }
 
   async function selectItem(id: string) {
-    setSelected(id); setTimeline(null); setError(""); setMessage("");
-    try { await loadTimeline(id); }
+    setSelected(id); setTimeline(null); setAttachments([]); setError(""); setMessage("");
+    try { await Promise.all([loadTimeline(id), loadAttachments(id)]); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "تعذر تحميل سجل الطلب."); }
   }
 
@@ -137,6 +163,24 @@ export default function OrganizationWorkspace({ organizationId }: { organization
                   <button className="secondary-button" disabled={busy || documentNote.trim().length === 0} onClick={() => void submitAction("request-documents")}>إرسال طلب الاستكمال</button>
                 </div>
                 <div className="workspace-action-card">
+                  <h3>مرفقات الطلب ({attachments.length})</h3>
+                  {attachments.length === 0 ? <p className="attachment-help">لا توجد مرفقات لهذا الطلب.</p> : <div className="workspace-attachments">
+                    {attachments.map(file => <article className="workspace-attachment" key={file.id}>
+                      <div><strong>{file.fileName}</strong><small>{(file.sizeBytes / 1024).toFixed(1)} KB · {dateFormat.format(new Date(file.uploadedAt))}</small>
+                        <span className="attachment-status">{({ Uploaded: "مرفوع", UnderReview: "قيد المراجعة", Accepted: "مقبول", Rejected: "مرفوض" } as Record<string, string>)[file.status] ?? file.status}</span>
+                        {file.reviewNote ? <p>{file.reviewNote}</p> : null}
+                      </div>
+                      <a className="secondary-button" href={`${queueUrl}/${encodeURIComponent(selected)}/attachments/${encodeURIComponent(file.id)}/content`}>تنزيل</a>
+                      {file.status === "Uploaded" || file.status === "UnderReview" ? <div className="workspace-review-controls">
+                        <label htmlFor={`review-note-${file.id}`}>ملاحظة المراجعة (مطلوبة عند الرفض)</label>
+                        <textarea id={`review-note-${file.id}`} className="workspace-input" rows={2} maxLength={1000} value={reviewNotes[file.id] ?? ""} onChange={e => setReviewNotes(old => ({ ...old, [file.id]: e.target.value }))} />
+                        <div className="workspace-review-actions">
+                          <button type="button" className="secondary-button" disabled={busy} onClick={() => void reviewAttachment(file.id, "Accepted")}>قبول المستند</button>
+                          <button type="button" className="secondary-button" disabled={busy || !(reviewNotes[file.id] ?? "").trim()} onClick={() => void reviewAttachment(file.id, "Rejected")}>رفض المستند</button>
+                        </div>
+                      </div> : null}
+                    </article>)}
+                  </div>}
                   <h3>سجل الإجراءات</h3>
                   {!timeline ? <p className="attachment-help">جارٍ تحميل السجل...</p> : <>
                     <p className="attachment-help">آخر إسناد: {dateFormat.format(new Date(timeline.assignment.assignedAt))}</p>

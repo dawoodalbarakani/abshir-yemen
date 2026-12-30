@@ -18,6 +18,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<OrganizationMember> OrganizationMembers => Set<OrganizationMember>();
     public DbSet<ServiceApplication> Applications => Set<ServiceApplication>();
+    public DbSet<ApplicationAssignment> ApplicationAssignments => Set<ApplicationAssignment>();
     public DbSet<ApplicationEvent> ApplicationEvents => Set<ApplicationEvent>();
     public DbSet<ApplicationAttachment> ApplicationAttachments => Set<ApplicationAttachment>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
@@ -41,6 +42,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<ServiceDefinition>().HasIndex(x => x.Slug).IsUnique();
         builder.Entity<ServiceDefinition>().Property(x => x.DeliveryType).HasConversion<string>();
         builder.Entity<ServiceDefinition>().Property(x => x.NameAr).HasMaxLength(200).IsRequired();
+        builder.Entity<ServiceDefinition>().HasOne<Organization>().WithMany().HasForeignKey(x => x.ProviderOrganizationId).OnDelete(DeleteBehavior.SetNull);
         builder.Entity<ServiceDefinition>()
             .HasOne<ServiceCategory>().WithMany().HasForeignKey(x => x.CategoryId)
             .OnDelete(DeleteBehavior.SetNull);
@@ -61,6 +63,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.Entity<ServiceApplication>().Property(x => x.Status).HasConversion<string>();
+        builder.Entity<ApplicationAssignment>().HasIndex(x => x.ApplicationId).IsUnique();
+        builder.Entity<ApplicationAssignment>().HasIndex(x => new { x.OrganizationId, x.AssignedToUserId, x.AssignedAt });
+        builder.Entity<ApplicationAssignment>().Property(x => x.Note).HasMaxLength(1000);
+        builder.Entity<ApplicationAssignment>().HasOne<ServiceApplication>().WithMany().HasForeignKey(x => x.ApplicationId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<ApplicationAssignment>().HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<ApplicationAssignment>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.AssignedToUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<ApplicationAssignment>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.AssignedByUserId).OnDelete(DeleteBehavior.Restrict);
         builder.Entity<ServiceApplication>().Property(x => x.PayloadJson).HasColumnType("jsonb");
         builder.Entity<ServiceApplication>().HasIndex(x => new { x.UserId, x.CreatedAt });
         builder.Entity<ServiceApplication>()

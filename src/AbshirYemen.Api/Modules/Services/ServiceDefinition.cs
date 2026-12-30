@@ -17,6 +17,7 @@ public sealed class ServiceDefinition
     public string DescriptionAr { get; set; } = string.Empty;
     public ServiceDeliveryType DeliveryType { get; set; }
     public string ProviderName { get; set; } = "Abshir Yemen";
+    public Guid? ProviderOrganizationId { get; set; }
     public bool IsActive { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

@@ -176,3 +176,12 @@ h1 { font-size: clamp(42px, 5.6vw, 72px); line-height: 1.25; letter-spacing: -2.
 .workspace-timeline li small { color: var(--muted-foreground); font-size: 11px; }
 .workspace-timeline li p { margin: 5px 0 0; font-size: 12px; color: var(--muted-foreground); }
 @media(max-width:850px) { .workspace-grid { grid-template-columns: 1fr; } }
+
+.workspace-attachments { display: grid; gap: 12px; }
+.workspace-attachment { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: #fcfdfb; }
+.workspace-attachment > div:first-child { display: grid; gap: 6px; min-width: 0; }
+.workspace-attachment strong { overflow-wrap: anywhere; font-size: 13px; }
+.workspace-attachment small { color: var(--muted-foreground); font-size: 11px; }
+.workspace-review-controls { grid-column: 1 / -1; display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.workspace-review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media(max-width:540px) { .workspace-attachment { grid-template-columns: 1fr; } .workspace-attachment > a { justify-self: start; } }

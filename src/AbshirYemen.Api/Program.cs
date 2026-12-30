@@ -59,6 +59,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.AddScoped<IPaymentGateway, SandboxPaymentGateway>();
+builder.Services.AddSingleton<IApplicationFileStorage, LocalApplicationFileStorage>();
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>

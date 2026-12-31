@@ -15,8 +15,8 @@ public static class ApplicationStaffEndpoints
    if(member is null||!ApplicationStaffPolicy.CanAccessQueue(member.Role)) return Results.NotFound();
    var query=db.ApplicationAssignments.AsNoTracking().Where(x=>x.OrganizationId==organizationId)
     .Join(db.Applications,a=>a.ApplicationId,b=>b.Id,(a,b)=>new {a,b})
-    .Join(db.Services,x=>x.b.ServiceId,s=>s.Id,(x,s)=>new {x.a,x.b,s});
-   query=query.Where(x=>x.s.ProviderOrganizationId==organizationId);
+    .Join(db.Services,x=>x.b.ServiceId,s=>s.Id,(x,s)=>new {x.a,x.b,s})
+    .Where(x=>x.s.ProviderOrganizationId==organizationId);
    if(member.Role=="ServiceOfficer") query=query.Where(x=>x.a.AssignedToUserId==userId);
    var items=await query.OrderByDescending(x=>x.a.AssignedAt).Select(x=>new {x.b.Id,x.b.ServiceId,x.b.UserId,x.b.Status,x.b.CreatedAt,x.a.AssignedToUserId,x.a.AssignedAt,x.a.Note}).ToListAsync(ct);
    return Results.Ok(items);

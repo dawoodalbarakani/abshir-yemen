@@ -14,7 +14,9 @@ public static class ApplicationStaffEndpoints
    var member=await db.OrganizationMembers.AsNoTracking().SingleOrDefaultAsync(x=>x.OrganizationId==organizationId&&x.UserId==userId,ct);
    if(member is null||!ApplicationStaffPolicy.CanAccessQueue(member.Role)) return Results.NotFound();
    var query=db.ApplicationAssignments.AsNoTracking().Where(x=>x.OrganizationId==organizationId)
-    .Join(db.Applications,a=>a.ApplicationId,b=>b.Id,(a,b)=>new {a,b});
+    .Join(db.Applications,a=>a.ApplicationId,b=>b.Id,(a,b)=>new {a,b})
+    .Join(db.Services,x=>x.b.ServiceId,s=>s.Id,(x,s)=>new {x.a,x.b,s});
+   query=query.Where(x=>x.s.ProviderOrganizationId==organizationId);
    if(member.Role=="ServiceOfficer") query=query.Where(x=>x.a.AssignedToUserId==userId);
    var items=await query.OrderByDescending(x=>x.a.AssignedAt).Select(x=>new {x.b.Id,x.b.ServiceId,x.b.UserId,x.b.Status,x.b.CreatedAt,x.a.AssignedToUserId,x.a.AssignedAt,x.a.Note}).ToListAsync(ct);
    return Results.Ok(items);
@@ -62,9 +64,14 @@ public static class ApplicationStaffEndpoints
    if(!TryUser(principal,out var actorId)) return Results.Unauthorized();
    var member=await db.OrganizationMembers.AsNoTracking().SingleOrDefaultAsync(x=>x.OrganizationId==organizationId&&x.UserId==actorId,ct);
    if(member is null||!ApplicationStaffPolicy.CanAccessQueue(member.Role)) return Results.NotFound();
-   var assignment=await db.ApplicationAssignments.AsNoTracking().Where(x=>x.ApplicationId==applicationId&&x.OrganizationId==organizationId).Select(x=>new{x.Id,x.AssignedByUserId,x.AssignedToUserId,x.Note,x.AssignedAt}).SingleOrDefaultAsync(ct);
-   if(assignment is null)return Results.NotFound();
-   if(member.Role=="ServiceOfficer"&&assignment.AssignedToUserId!=actorId)return Results.NotFound();
+   var access=await db.ApplicationAssignments.AsNoTracking().Where(x=>x.ApplicationId==applicationId&&x.OrganizationId==organizationId)
+    .Join(db.Applications,a=>a.ApplicationId,b=>b.Id,(a,b)=>new {Assignment=a,Application=b})
+    .Join(db.Services,x=>x.Application.ServiceId,s=>s.Id,(x,s)=>new {x.Assignment,ServiceOrganizationId=s.ProviderOrganizationId})
+    .SingleOrDefaultAsync(ct);
+   if(access is null||access.ServiceOrganizationId!=organizationId||
+      !ApplicationStaffPolicy.CanAccessApplication(member.Role,organizationId,access.ServiceOrganizationId.Value,
+       access.Assignment.OrganizationId,access.Assignment.AssignedToUserId,actorId)) return Results.NotFound();
+   var assignment=new {access.Assignment.Id,access.Assignment.AssignedByUserId,access.Assignment.AssignedToUserId,access.Assignment.Note,access.Assignment.AssignedAt};
    var history=await db.ApplicationAssignmentHistory.AsNoTracking().Where(x=>x.ApplicationId==applicationId&&x.OrganizationId==organizationId)
     .OrderBy(x=>x.AssignedAt).Select(x=>new{x.Id,x.PreviousAssignedToUserId,x.AssignedToUserId,x.AssignedByUserId,x.Action,x.Note,x.AssignedAt}).ToListAsync(ct);
    var events=await db.ApplicationEvents.AsNoTracking().Where(x=>x.ApplicationId==applicationId).OrderBy(x=>x.OccurredAt).Select(x=>new{x.Id,x.FromStatus,x.ToStatus,x.ActorUserId,x.Note,x.OccurredAt}).ToListAsync(ct);

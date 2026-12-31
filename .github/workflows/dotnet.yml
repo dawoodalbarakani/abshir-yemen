@@ -1,17 +1,33 @@
-name: .NET CI
+name: Build and test
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/core-modules]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build-and-test:
+  api:
+    name: .NET API
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: abshir_yemen_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d abshir_yemen_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -21,7 +37,143 @@ jobs:
           dotnet-version: 10.0.x
       - name: Restore
         run: dotnet restore AbshirYemen.sln
+      - name: Audit vulnerable dependencies
+        run: dotnet list AbshirYemen.sln package --vulnerable --include-transitive
+      - name: Install EF Core CLI
+        run: |
+          dotnet tool install --global dotnet-ef --version 10.0.16
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+      - name: Compile API before EF tooling
+        run: dotnet build src/AbshirYemen.Api/AbshirYemen.Api.csproj --configuration Release --no-restore
+      - name: Generate and script database migration
+        run: |
+          if ! find src/AbshirYemen.Api/Infrastructure/Persistence/Migrations -name '*_InitialCreate.cs' -print -quit 2>/dev/null | grep -q .; then
+            dotnet ef migrations add InitialCreate \
+              --project src/AbshirYemen.Api \
+              --startup-project src/AbshirYemen.Api \
+              --output-dir Infrastructure/Persistence/Migrations \
+              --configuration Release
+          fi
+          if dotnet ef migrations has-pending-model-changes \
+            --project src/AbshirYemen.Api \
+            --startup-project src/AbshirYemen.Api \
+            --configuration Release 2>&1 | grep -q 'Changes have been made'; then
+            dotnet ef migrations add "SchemaUpdate$(date -u +%Y%m%d%H%M%S)" \
+              --project src/AbshirYemen.Api \
+              --startup-project src/AbshirYemen.Api \
+              --output-dir Infrastructure/Persistence/Migrations \
+              --configuration Release
+          fi
+          mkdir -p artifacts
+          dotnet ef migrations script --idempotent \
+            --project src/AbshirYemen.Api \
+            --startup-project src/AbshirYemen.Api \
+            --configuration Release \
+            --output artifacts/initial-create.sql
+          dotnet ef migrations has-pending-model-changes \
+            --project src/AbshirYemen.Api \
+            --startup-project src/AbshirYemen.Api \
+            --configuration Release
       - name: Build
         run: dotnet build AbshirYemen.sln --configuration Release --no-restore
+      - name: Apply migration to PostgreSQL
+        env:
+          ConnectionStrings__DefaultConnection: Host=localhost;Port=5432;Database=abshir_yemen_ci;Username=postgres;Password=postgres
+        run: |
+          dotnet ef database update \
+            --project src/AbshirYemen.Api \
+            --startup-project src/AbshirYemen.Api \
+            --configuration Release
       - name: Test
+        env:
+          ConnectionStrings__DefaultConnection: Host=localhost;Port=5432;Database=abshir_yemen_ci;Username=postgres;Password=postgres
         run: dotnet test AbshirYemen.sln --configuration Release --no-build --logger "trx;LogFileName=test-results.trx"
+      - name: Upload generated migration review artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: abshir-yemen-initial-migration
+          path: |
+            src/AbshirYemen.Api/Infrastructure/Persistence/Migrations/
+            artifacts/initial-create.sql
+          if-no-files-found: error
+          retention-days: 14
+
+  web:
+    name: Next.js web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/AbshirYemen.Web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type check
+        run: npm run typecheck
+      - name: Production build
+        run: npm run build
+
+  commit-initial-migration:
+    name: Commit generated initial migration
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/core-modules'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout implementation branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/core-modules
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore src/AbshirYemen.Api/AbshirYemen.Api.csproj
+      - name: Install EF Core CLI
+        run: |
+          dotnet tool install --global dotnet-ef --version 10.0.16
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+      - name: Generate migration if missing
+        run: |
+          if ! find src/AbshirYemen.Api/Infrastructure/Persistence/Migrations -name '*_InitialCreate.cs' -print -quit 2>/dev/null | grep -q .; then
+            dotnet ef migrations add InitialCreate \
+              --project src/AbshirYemen.Api \
+              --startup-project src/AbshirYemen.Api \
+              --output-dir Infrastructure/Persistence/Migrations \
+              --configuration Release
+          fi
+          if dotnet ef migrations has-pending-model-changes \
+            --project src/AbshirYemen.Api \
+            --startup-project src/AbshirYemen.Api \
+            --configuration Release 2>&1 | grep -q 'Changes have been made'; then
+            dotnet ef migrations add "SchemaUpdate$(date -u +%Y%m%d%H%M%S)" \
+              --project src/AbshirYemen.Api \
+              --startup-project src/AbshirYemen.Api \
+              --output-dir Infrastructure/Persistence/Migrations \
+              --configuration Release
+          fi
+      - name: Commit generated migration
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/AbshirYemen.Api/Infrastructure/Persistence/Migrations/
+          if git diff --cached --quiet; then
+            echo "Initial migration already exists; nothing to commit."
+          else
+            git commit -m "chore(database): add generated initial EF Core migration"
+            if ! git push origin HEAD:feature/core-modules; then
+              git fetch origin feature/core-modules
+              if git ls-tree -r --name-only origin/feature/core-modules | grep -q '/Migrations/.*_InitialCreate.cs'; then
+                echo "Another workflow run already committed the initial migration."
+              else
+                echo "Push was rejected and the initial migration is still absent."
+                exit 1
+              fi
+            fi
+          fi
